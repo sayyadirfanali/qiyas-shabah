@@ -1,0 +1,10 @@
+name = "qiyas"
+version = "0.1.0"
+defaultTargets = ["Qiyas", "qiyas"]
+
+[[lean_lib]]
+name = "Qiyas"
+
+[[lean_exe]]
+name = "qiyas"
+root = "Main"
