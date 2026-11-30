@@ -1,5 +1,7 @@
 import Qiyas.Dialogue
 
+/-! Scammony, type I.3 (predominant attribute). al-Zarkashī 7:56; Young §§21–22. Dialogue in §2.2. The weights 2 and 1 are ours. -/
+
 namespace Qiyas.Scammony
 
 inductive Mas where
@@ -21,24 +23,30 @@ inductive Attribute where
   | nonNourishing
   | ingested
 
+/-- The ruling of each root -/
 def ruling : Mas → Root → Ruling
   | .riba, .wood => .permitted
   | .riba, .food => .forbidden
 
+/-- The attribute that scammony shares with each root -/
 def sharedAttribute : Root → Attribute
   | .wood => .nonNourishing
   | .food => .ingested
 
+/-- The number of rulings that each attribute carries (our numbers) -/
 def rulingsOf : Attribute → Nat
   | .nonNourishing => 1
   | .ingested      => 2
 
+/-- Weight = the rulings of the shared attribute -/
 def score (_ : Context Mas Branch) (a : Root) : Nat :=
   rulingsOf (sharedAttribute a)
 
+/-- Every root is similar -/
 def similar (_ : Context Mas Branch) (_ : Root) : Prop :=
   True
 
+/-- No naqḍ in this case -/
 def naqd (_ : Context Mas Branch) (_ : Root) : Prop :=
   False
 
@@ -51,16 +59,20 @@ def s : Shabah Mas Root Branch Ruling where
 @[simp] theorem s_similar (c : Context Mas Branch) (a : Root) : s.Similar c a = similar c a := rfl
 @[simp] theorem s_naqd (c : Context Mas Branch) (a : Root) : s.Naqd c a = naqd c a := rfl
 
+/-- Weigh by the score -/
 def t : Tarjih Mas Root Branch :=
   fun c a b => score c a ≤ score c b
 
+/-- Every root is admissible -/
 theorem admissible {c : Context Mas Branch} {a : Root} : Admissible s c a := by
   refine ⟨?_, ?_⟩ <;> simp [similar, naqd]
 
+/-- Food outweighs wood strictly -/
 theorem wood_lt_food :
     lt t ⟨.scammony, .riba⟩ .wood .food := by
   simp [lt, t, score, sharedAttribute, rulingsOf]
 
+/-- Food is preferred -/
 theorem food_preferred :
     PreferredRootFor s t ⟨.scammony, .riba⟩ .food := by
   have hTop : ∀ b, Admissible s ⟨.scammony, .riba⟩ b → t ⟨.scammony, .riba⟩ b .food := by
@@ -68,10 +80,12 @@ theorem food_preferred :
     cases b <;> simp [t, score, sharedAttribute, rulingsOf]
   exact preferred_of_top admissible hTop
 
+/-- "Ribā applies" is ẓannī for scammony -/
 theorem scammony_riba_forbidden :
     Zann s t ⟨.scammony, .riba⟩ .forbidden := by
   exact zann_of_preferred food_preferred
 
+/-- "Ribā does not apply" is not ẓannī for scammony -/
 theorem scammony_riba_not_permitted :
     ¬ Zann s t ⟨.scammony, .riba⟩ .permitted := by
   apply not_zann_of
@@ -82,7 +96,7 @@ theorem scammony_riba_not_permitted :
     obtain ⟨-, hMax⟩ := hp
     exact absurd wood_lt_food (hMax .food admissible)
 
-/-! ## Dialogue, pp. 31–33 -/
+/-! ## Dialogue (§2.2) -/
 
 def rootText : Root → String
   | .wood => "wood"

@@ -7,17 +7,16 @@ variable {Mas Asl Far Hukm : Type}
 variable {S : Shabah Mas Asl Far Hukm} {le : Tarjih Mas Asl Far}
   {c : Context Mas Far} {a b x y : Asl} {h : Hukm}
 
-/-- T1. Naqḍ dominance. A root with a naqḍ is never preferred,
-    for every weighing method. Type I.1, p. 15. -/
+/-! ## Selection -/
+
+/-- A root with a naqḍ is never preferred, for every weighing method (type I.1) -/
 theorem naqd_dominance :
     S.Naqd c a → ¬ PreferredRootFor S le c a := by
   intro hNaqd hPref
   obtain ⟨hAdm, -⟩ := hPref
   exact not_admissible_of_naqd hNaqd hAdm
 
-/-- T4. Finite existence (taqsīm). A finite list of the admissible roots
-    and a transitive, decidable weighing method give a preferred root.
-    The witness is computed by `best_asl`. Fn 23, p. 16. -/
+/-- A finite list of the admissible roots and a transitive weighing method give a preferred root (taqsīm, fn 23) -/
 theorem exists_preferred
     (hTrans : ∀ a b d, le c a b → le c b d → le c a d)
     [∀ a b, Decidable (le c a b)]
@@ -36,8 +35,7 @@ theorem exists_preferred
       apply best_max hTrans m l b
       exact (hList b).mp hbAdm
 
-/-- T8. No-tie uniqueness. If each two admissible roots are strictly ordered,
-    the preferred root is unique. Fn 47, p. 34. -/
+/-- If each two different admissible roots are strictly ordered, the preferred root is unique (fn 47: the position that a tie cannot occur) -/
 theorem preferred_unique [DecidableEq Asl]
     (hTotal : ∀ x y, Admissible S c x → Admissible S c y → x ≠ y →
       lt le c x y ∨ lt le c y x)
@@ -52,8 +50,9 @@ theorem preferred_unique [DecidableEq Asl]
     · exact absurd hlt (hxMax y hyAdm)
     · exact absurd hlt (hyMax x hxAdm)
 
-/-- A system ignores the masʾala when its similarity, its naqḍ and the
-    weighing method give the same result for each masʾala. -/
+/-! ## Carrier context -/
+
+/-- A system ignores the masʾala = similarity, naqḍ and weighing do not change when the masʾala changes -/
 structure IgnoresMas (S : Shabah Mas Asl Far Hukm) (le : Tarjih Mas Asl Far) : Prop where
   similar : ∀ (x : Far) (m1 m2 : Mas) (a : Asl),
     S.Similar ⟨x, m1⟩ a ↔ S.Similar ⟨x, m2⟩ a
@@ -62,6 +61,7 @@ structure IgnoresMas (S : Shabah Mas Asl Far Hukm) (le : Tarjih Mas Asl Far) : P
   tarjih  : ∀ (x : Far) (m1 m2 : Mas) (a b : Asl),
     le ⟨x, m1⟩ a b ↔ le ⟨x, m2⟩ a b
 
+/-- If the system ignores the masʾala, a root admissible in one masʾala is admissible in another -/
 theorem admissible_transfer (hI : IgnoresMas S le) {x : Far} {m1 m2 : Mas}
     (hAdm : Admissible S ⟨x, m1⟩ a) :
     Admissible S ⟨x, m2⟩ a := by
@@ -71,6 +71,7 @@ theorem admissible_transfer (hI : IgnoresMas S le) {x : Far} {m1 m2 : Mas}
   · intro hNaqd
     exact hNoNaqd ((hI.naqd x m1 m2 a).mpr hNaqd)
 
+/-- If the system ignores the masʾala, `lt` in one masʾala gives `lt` in another -/
 theorem lt_transfer (hI : IgnoresMas S le) {x : Far} {m1 m2 : Mas}
     (hlt : lt le ⟨x, m1⟩ a b) :
     lt le ⟨x, m2⟩ a b := by
@@ -80,9 +81,7 @@ theorem lt_transfer (hI : IgnoresMas S le) {x : Far} {m1 m2 : Mas}
   · intro hba
     exact hNotBa ((hI.tarjih x m1 m2 b a).mpr hba)
 
-/-- T12. Carrier context, general part. If the system ignores the masʾala,
-    a root that is preferred in one masʾala is preferred in every masʾala.
-    So the masʾala cannot change which root is preferred. p. 14. -/
+/-- If the system ignores the masʾala, a root preferred in one masʾala is preferred in every masʾala (§1, carrier context) -/
 theorem preferred_transfer (hI : IgnoresMas S le) {x : Far} {m1 m2 : Mas}
     (hPref : PreferredRootFor S le ⟨x, m1⟩ a) :
     PreferredRootFor S le ⟨x, m2⟩ a := by
@@ -93,30 +92,28 @@ theorem preferred_transfer (hI : IgnoresMas S le) {x : Far} {m1 m2 : Mas}
   have hlt1 : lt le ⟨x, m1⟩ a b := lt_transfer hI hlt
   exact hMax b hbAdm1 hlt1
 
-/-- T6. Ibn Taymiyya, the form. The transfer is certain: it holds for every
-    system and every weighing method, with no condition on the data.
-    The ẓann comes only from the premise that the root is preferred. Fn 14, p. 9. -/
+/-! ## Ẓann -/
+
+/-- A preferred root gives its ruling with ẓannī force. In this model this holds by the definition of `Zann`. The substantive form of Ibn Taymiyya's point (fn 14), that the ẓann comes from the premises and not from the form of the inference, is shown by `Slave.naqd_changes_zann` and `Slave.weighing_changes_zann`. -/
 theorem transfer_is_certain (hp : PreferredRootFor S le c a) :
     Zann S le c (S.ruling c.mas a) :=
   zann_of_preferred hp
 
-/-! ## Arbitrariness without comparison, p. 26 -/
+/-! ## Arbitrariness without comparison (§2) -/
 
-/-- The rule without comparison: one admissible root is enough. -/
+/-- Ruling without comparison = some admissible root has that ruling -/
 def ArbitraryZann (S : Shabah Mas Asl Far Hukm)
     (c : Context Mas Far) (h : Hukm) : Prop :=
   ∃ a, Admissible S c a ∧ S.ruling c.mas a = h
 
-/-- Each shabah result is also a result of the rule without comparison.
-    So the comparison only removes results. -/
+/-- Each ẓannī ruling is also a ruling without comparison, so comparison only removes rulings -/
 theorem arbitrary_of_zann (hz : Zann S le c h) :
     ArbitraryZann S c h := by
   obtain ⟨a, hPref, hRuling⟩ := hz
   obtain ⟨hAdm, -⟩ := hPref
   exact ⟨a, hAdm, hRuling⟩
 
-/-- If every root is admissible, the rule without comparison gives the ruling
-    of every root. p. 26. -/
+/-- If every root is admissible, the ruling of every root is a ruling without comparison -/
 theorem arbitrary_of_all_admissible
     (hAll : ∀ r, Admissible S c r) (r : Asl) :
     ArbitraryZann S c (S.ruling c.mas r) :=

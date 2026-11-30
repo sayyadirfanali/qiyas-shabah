@@ -1,5 +1,7 @@
 import Qiyas.Dialogue
 
+/-! Rosewater, type II.1 (predominance). al-Zarkashī 7:57–58; Young §§26–28. The amounts in the examples are ours. -/
+
 namespace Qiyas.Rosewater
 
 inductive Mas where
@@ -9,6 +11,7 @@ inductive Root where
   | water
   | rosewater
 
+/-- A mixture = an amount of water and an amount of rosewater -/
 structure Branch where
   water     : Nat
   rosewater : Nat
@@ -18,17 +21,21 @@ inductive Ruling where
   | nonPurifying
   deriving DecidableEq
 
+/-- The ruling of each root -/
 def ruling : Mas → Root → Ruling
   | .purification, .water     => .purifying
   | .purification, .rosewater => .nonPurifying
 
+/-- Weight = the amount of that liquid in the mixture -/
 def score : Context Mas Branch → Root → Nat
   | c, .water     => c.far.water
   | c, .rosewater => c.far.rosewater
 
+/-- Similar = weight above zero -/
 def similar (c : Context Mas Branch) (a : Root) : Prop :=
   0 < score c a
 
+/-- No naqḍ in this case -/
 def naqd (_ : Context Mas Branch) (_ : Root) : Prop :=
   False
 
@@ -41,15 +48,18 @@ def s : Shabah Mas Root Branch Ruling where
 @[simp] theorem s_similar (c : Context Mas Branch) (a : Root) : s.Similar c a = similar c a := rfl
 @[simp] theorem s_naqd (c : Context Mas Branch) (a : Root) : s.Naqd c a = naqd c a := rfl
 
+/-- Weigh by the score -/
 def t : Tarjih Mas Root Branch :=
   fun c a b => score c a ≤ score c b
 
+/-- A root with weight above zero is admissible -/
 theorem admissible_of_pos {c : Context Mas Branch} {a : Root}
     (h : 0 < score c a) : Admissible s c a := by
   refine ⟨?_, ?_⟩
   · simpa [similar] using h
   · simp [naqd]
 
+/-- If water is above zero and not less than rosewater, water is preferred -/
 theorem water_preferred (x : Branch)
     (hPos : 0 < x.water) (hGe : x.rosewater ≤ x.water) :
     PreferredRootFor s t ⟨x, .purification⟩ .water := by
@@ -59,6 +69,7 @@ theorem water_preferred (x : Branch)
     cases b <;> simp [t, score] <;> omega
   exact preferred_of_top (admissible_of_pos (by simp only [score]; omega)) hTop
 
+/-- If rosewater is above zero and not less than water, rosewater is preferred -/
 theorem rosewater_preferred (x : Branch)
     (hPos : 0 < x.rosewater) (hGe : x.water ≤ x.rosewater) :
     PreferredRootFor s t ⟨x, .purification⟩ .rosewater := by
@@ -68,6 +79,7 @@ theorem rosewater_preferred (x : Branch)
     cases b <;> simp [t, score] <;> omega
   exact preferred_of_top (admissible_of_pos (by simp only [score]; omega)) hTop
 
+/-- More water than rosewater: water outweighs rosewater strictly -/
 theorem rosewater_lt_water (x : Branch) (h : x.rosewater < x.water) :
     lt t ⟨x, .purification⟩ .rosewater .water := by
   refine ⟨?_, ?_⟩
@@ -76,6 +88,7 @@ theorem rosewater_lt_water (x : Branch) (h : x.rosewater < x.water) :
   · simp only [t, score]
     omega
 
+/-- More rosewater than water: rosewater outweighs water strictly -/
 theorem water_lt_rosewater (x : Branch) (h : x.water < x.rosewater) :
     lt t ⟨x, .purification⟩ .water .rosewater := by
   refine ⟨?_, ?_⟩
@@ -84,10 +97,12 @@ theorem water_lt_rosewater (x : Branch) (h : x.water < x.rosewater) :
   · simp only [t, score]
     omega
 
+/-- More water than rosewater: "purifying" is ẓannī -/
 theorem mixture_purifying (x : Branch) (h : x.rosewater < x.water) :
     Zann s t ⟨x, .purification⟩ .purifying := by
   exact zann_of_preferred (water_preferred x (by omega) (by omega))
 
+/-- More rosewater than water: "not purifying" is ẓannī -/
 theorem mixture_nonPurifying (x : Branch) (h : x.water < x.rosewater) :
     Zann s t ⟨x, .purification⟩ .nonPurifying := by
   exact zann_of_preferred (rosewater_preferred x (by omega) (by omega))

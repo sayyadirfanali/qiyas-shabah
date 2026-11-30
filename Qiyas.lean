@@ -13,3 +13,4 @@ import Qiyas.Cases.Tahara
 import Qiyas.Cases.Bile
 
 import Qiyas.Interface
+import Qiyas.Axioms
