@@ -28,16 +28,19 @@ deriving instance ToJson, FromJson for CiteRecord
 deriving instance ToJson, FromJson for BlockRecord
 deriving instance ToJson, FromJson for Record
 
+/-- The records of all cases -/
 def allRecords : List Record :=
   Slave.records ++ Witness.records ++ Scammony.records ++ Rosewater.records ++
   Colour.records ++ Ostrich.records ++ Tahara.records ++ Bile.records
 
+/-- A question from the front end -/
 structure Query where
   id        : String
   challenge : String
   root      : Option String
   deriving ToJson, FromJson
 
+/-- An answer to the front end -/
 structure Response where
   status    : String
   id        : String
@@ -51,6 +54,7 @@ structure Response where
   message   : Option String := none
   deriving ToJson, FromJson
 
+/-- An answer that reports an error -/
 def failure (q : Query) (msg : String) : Response :=
   { status := "error", id := q.id, challenge := q.challenge, message := some msg }
 
@@ -66,6 +70,7 @@ def blockRoot (q : Query) (b : BlockRecord) : Response :=
     root := some b.root, facts := b.facts, reason := some b.reason, rival := b.rival,
     cite := [b.cite, b.principle] }
 
+/-- The answer about a named root: accepted, blocked, or unknown -/
 def answerAbout (q : Query) (r : Record) (name : String) : Response :=
   if name == r.root then
     acceptRoot q r
@@ -74,6 +79,7 @@ def answerAbout (q : Query) (r : Record) (name : String) : Response :=
     | some b => blockRoot q b
     | none   => failure q s!"unknown root: {name}"
 
+/-- Find the record for the question and answer the challenge -/
 def respondTo (q : Query) : Response :=
   match allRecords.find? (fun r => r.id == q.id) with
   | none => failure q s!"unknown id: {q.id}"

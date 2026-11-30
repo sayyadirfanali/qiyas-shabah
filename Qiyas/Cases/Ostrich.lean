@@ -1,5 +1,7 @@
 import Qiyas.Dialogue
 
+/-! Ostrich, type II.2 (proximity): the penalty for killing an ostrich in iḥrām. Q 5:95; al-Zarkashī 7:58; Young §32. The shared properties are ours. -/
+
 namespace Qiyas.Ostrich
 
 inductive Mas where
@@ -22,20 +24,25 @@ inductive Property where
   | longLegs
   | large
 
+/-- The ruling of each root -/
 def ruling : Mas → Root → Ruling
   | .penalty, .camel => .sacrificeCamel
   | .penalty, .cow   => .sacrificeCow
 
+/-- The properties that the ostrich shares with each root (our data) -/
 def shared : Branch → Root → List Property
   | .ostrich, .camel => [.longNeck, .longLegs, .large]
   | .ostrich, .cow   => [.large]
 
+/-- Weight = the number of shared properties -/
 def score (c : Context Mas Branch) (a : Root) : Nat :=
   (shared c.far a).length
 
+/-- Every root is similar -/
 def similar (_ : Context Mas Branch) (_ : Root) : Prop :=
   True
 
+/-- No naqḍ in this case -/
 def naqd (_ : Context Mas Branch) (_ : Root) : Prop :=
   False
 
@@ -48,16 +55,20 @@ def s : Shabah Mas Root Branch Ruling where
 @[simp] theorem s_similar (c : Context Mas Branch) (a : Root) : s.Similar c a = similar c a := rfl
 @[simp] theorem s_naqd (c : Context Mas Branch) (a : Root) : s.Naqd c a = naqd c a := rfl
 
+/-- Weigh by the score -/
 def t : Tarjih Mas Root Branch :=
   fun c a b => score c a ≤ score c b
 
+/-- Every root is admissible -/
 theorem admissible {c : Context Mas Branch} {a : Root} : Admissible s c a := by
   refine ⟨?_, ?_⟩ <;> simp [similar, naqd]
 
+/-- The camel outweighs the cow strictly -/
 theorem cow_lt_camel :
     lt t ⟨.ostrich, .penalty⟩ .cow .camel := by
   simp [lt, t, score, shared]
 
+/-- The camel is preferred -/
 theorem camel_preferred :
     PreferredRootFor s t ⟨.ostrich, .penalty⟩ .camel := by
   have hTop : ∀ b, Admissible s ⟨.ostrich, .penalty⟩ b → t ⟨.ostrich, .penalty⟩ b .camel := by
@@ -65,10 +76,12 @@ theorem camel_preferred :
     cases b <;> simp [t, score, shared]
   exact preferred_of_top admissible hTop
 
+/-- "Sacrifice a camel" is ẓannī for the ostrich -/
 theorem ostrich_penalty_camel :
     Zann s t ⟨.ostrich, .penalty⟩ .sacrificeCamel := by
   exact zann_of_preferred camel_preferred
 
+/-- "Sacrifice a cow" is not ẓannī for the ostrich -/
 theorem ostrich_penalty_not_cow :
     ¬ Zann s t ⟨.ostrich, .penalty⟩ .sacrificeCow := by
   apply not_zann_of

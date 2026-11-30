@@ -1,146 +1,211 @@
-# Qiyās al-Shabah
+# Qiyās al-Shabah in Lean 4
 
-A formal model of *qiyās al-shabah* (inference by resemblance) in pure Lean 4, with no Mathlib.
+A small, constructive Lean 4 prototype modelling *Qiyās al-Shabah* (correlational inference by resemblance), based on Shahid Rahman, Rahmi Oruç, and Walter Edward Young, *Transference by Resemblance and Anchoring: Qiyās al-Shabah and the Fallacy of the Consequent* (preprint, 2026).
 
-The model follows Rahman, Oruç and Young, *Transference by Resemblance and Anchoring: Qiyās al-Shabah and the Fallacy of the Consequent* (preprint, 2026). Page numbers below refer to that paper.
+It formalises the core comparative framework, proves several of the paper's meta-claims (including the contrast with Aristotle's fallacy of the consequent), and checks the juristic and rational cases studied in the paper.
 
-## Design rules
+It also includes a small proof-carrying query interface and an experimental local-LLM frontend.
 
-- Witness-carrying structures are in `Type`, for example similarity (`Sim`) and the preferred root (`PreferredRootFor`).
-- Relations are in `Prop`, for example the preorder, the ruling (`Hukm`) and counter-examples (`Naqd`).
-- Do not use global `axiom`s. Each system is a model, given as a structure instance.
-- `Zann` is an inductive judgment. It is not truth. A branch case receives a ruling only through `Zann`.
+The project uses core Lean 4 with **no Mathlib**.
 
-## What the paper says about transfer
+No theorem depends on `Classical.choice` (which brings Law of Excluded Middle), so the proofs are constructive.
+This was checked with `#print axioms`. Only the code that turns records into text uses Lean's standard library, which depends on it.
 
-Before a ruling (ḥukm) goes from a root case (aṣl) to a branch case (farʿ), the jurist must:
+---
 
-1. Fix the **carrier context** ⟨legal object, masʾala⟩.
-2. **Rank** the rival root cases in that context.
-3. **Transfer** the ruling in one direction only, from root to branch, with ẓannī (probable) force.
+## The Model
 
-The paper also makes two claims about the dialogues (pp. 25–26):
+The main idea of *Qiyās al-Shabah* is that a ruling (*Ḥukm*) is transferred from a root-case (*Aṣl*) to a branch-case (*Farʿ*) only within a carrier context.
 
-1. The result must not change if the candidates are presented in a different order. See T5 and T17.
-2. A transfer from one root without comparison is arbitrary. See T13.
+We denote the **Carrier Context** as a structure which is isomorphic to the ordered pair `⟨far, mas⟩` which contains the legal object (*Farʿ*) and the *Masʾala*.
 
-## Sandbox
+[`Qiyas/Basic.lean`](Qiyas/Basic.lean) (simplified):
 
-The "Slave" case is the main test case:
+```lean
+structure Context (Mas Far : Type) where
+  far : Far
+  mas : Mas
+```
 
-| Masʾala | Rivals | Naqḍ | Expected root |
-|---|---|---|---|
-| ownership | free person, beast | free person (the slave does not inherit) | beast |
-| limb injury | free person, beast | none | free person (3 shared rulings against 2) |
+We also devise a type `Shabah` to store the data from the sources including ruling (a function of *Masʾala* and *Aṣl*), and similarity, and *Naqḍ* witnesses (which return `Prop`).
 
-Note: the ownership dialogue (p. 28) gives the counts as 2 and 2, but the quoted text (p. 15) says the free person has more resemblance. Set the counts deliberately and record why.
+```lean
+structure Shabah (Mas Asl Far Hukm : Type) where
+  ruling  : Mas → Asl → Hukm
+  Similar : Context Mas Far → Asl → Prop
+  Naqd    : Context Mas Far → Asl → Prop
+```
+
+To be able to compare the root cases, I also define a simple relation type called `Tarjih` values of which we later use as an ordering (with a transitivity hypothesis where a theorem needs it).
+
+```lean
+abbrev Tarjih (Mas Asl Far : Type) : Type :=
+  Context Mas Far → Asl → Asl → Prop
+
+def lt le c a b := le c a b ∧ ¬ le c b a
+```
+
+`le c a b` means that in context `c`, root `b` is at least as preferable as root `a` (roughly, `a ≤ b`).
+
+We then define a few relevant predicates like admissibility and preference on *Aṣl* and also define `Zann` for *Ḥukm*.
+
+1. An *Aṣl* is **admissible** if it is similar to the branch in that carrier context and free of *Naqḍ* (counter-example).
+2. An *Aṣl* is **preferred** if it is admissible and no other admissible root strictly outranks it under the comparative weighing (*tarjīḥ*).
+3. A *Ḥukm* holds with ***Ẓannī* force** if some preferred root carries that ruling.
+
+```lean
+def Admissible S c a := S.Similar c a ∧ ¬ S.Naqd c a
+
+def PreferredRootFor S le c a :=
+  Admissible S c a ∧ ∀ b, Admissible S c b → ¬ lt le c a b
+
+def Zann S le c h := ∃ a, PreferredRootFor S le c a ∧ S.ruling c.mas a = h
+```
+
+Each specific case under the examples of *Qiyās al-taḥqīq* and *Qiyās al-taqrīb* share this single structure but supplies its own `Shabah` data and its own `Tarjih` ordering.
+
+**A note on `Prop` vs `Type`:**
+In Lean, `Prop` is proof-irrelevant, while only `Type` preserves computational content and witnesses.
+
+[`Qiyas/Basic.lean`](Qiyas/Basic.lean) keeps `Similar`, `Naqd`, `PreferredRootFor`, and `Zann` in `Prop` so that the general meta-theorems stay clean.
+
+So that the dialogue can name the chosen root, the Proponent's package `(x, r, h)` from Section 3 of the paper is lifted into `Type` as the structure `Justification` which explicitly carries the chosen *Aṣl* root, the admissibility proof, the maximality proof, and the ruling transfer.
+
+[`Qiyas/Dialogue.lean`](Qiyas/Dialogue.lean)
+```lean
+structure Justification (S : Shabah Mas Asl Far Hukm) (le : Tarjih Mas Asl Far)
+    (c : Context Mas Far) (h : Hukm) where
+  root     : Asl
+  howSo    : Admissible S c root
+  noRival  : ∀ b, Admissible S c b → ¬ lt le c root b
+  transfer : S.ruling c.mas root = h
+```
+
+---
 
 ## Theorems
 
-The theorems are listed in the order in which we will prove them. Related theorems are kept together.
+[`Qiyas/Claims.lean`](Qiyas/Claims.lean) adds two more definitions:
 
-**[core]** marks the first set of theorems to prove. **[stretch]** marks a later set.
+1. `IgnoresMas`: A system "ignores the *Masʾala*" if Similarity, *Naqḍ* and Weighing give the same answer when only the *Masʾala* changes. The branch and the roots stay the same and they still decide everything:
 
-### Group A: Selection
+```lean
+structure IgnoresMas S le : Prop where
+  similar : ∀ x m1 m2 a,   S.Similar ⟨x, m1⟩ a ↔ S.Similar ⟨x, m2⟩ a
+  naqd    : ∀ x m1 m2 a,   S.Naqd ⟨x, m1⟩ a ↔ S.Naqd ⟨x, m2⟩ a
+  tarjih  : ∀ x m1 m2 a b, le ⟨x, m1⟩ a b ↔ le ⟨x, m2⟩ a b
+```
 
-These theorems are about choosing the preferred root.
+2. `ArbitraryZann`: A ruling holds without comparison (arbitrary) if there exists an admissible root which has that ruling:
 
-- **T1. Naqḍ Dominance** [core]
-  A naqḍ-free similar rival defeats a root that has a naqḍ, whatever their counts are. (Type I.1, p. 15.)
+```lean
+def ArbitraryZann S c h := ∃ a, Admissible S c a ∧ S.ruling c.mas a = h
+```
 
-- **T2. Subordinate Count**
-  The count of shared rulings decides only among naqḍ-free candidates. (Type I.2, p. 17.)
+### General Claims ([`Qiyas/Claims.lean`](Qiyas/Claims.lean))
 
-- **T3. Non-Monotonicity**
-  A new naqḍ or a new rival can remove a preferred root. Then the ẓannī conclusion is lost.
+| Theme | Claim | Theorem |
+|---|---|---|
+| Selection 1 (*Naqḍ* Dominance) | A root with a *Naqḍ* is never preferred, regardless of the weighing method (Type I.1) | `naqd_dominance` |
+| Selection 2 (*Taqsīm*) | Given a finite list of admissible roots and a transitive weighing method, a preferred root exists (fn. 23) | `exists_preferred` |
+| Selection 3 (Uniqueness) | If every pair of distinct admissible roots is strictly ordered, the preferred root is unique (fn. 47) | `preferred_unique` |
+| Carrier Context Relevance | If a system ignores the *Masʾala*, any root preferred in one *Masʾala* is preferred in every *Masʾala* | `preferred_transfer` |
+| *Ẓann* (Ibn Taymiyya's reading) | A preferred root gives its ruling with *Ẓannī* force and the Slave theorems show that *Ẓann* enters through the premises (fn. 14) | `transfer_is_certain` |
+| Comparison | Every *Ẓannī* ruling is also a ruling if no comparison is done (*Tarjīḥ* only filters out arbitrary transfers) | `arbitrary_of_zann` |
 
-- **T4. Finite Existence (taqsīm)** [core]
-  A preferred root exists when these conditions are true:
-  - there is a finite list of candidates,
-  - the ranking is decidable,
-  - admissibility is decidable,
-  - at least one candidate is admissible.
+### Case-Level Claims
 
-  The proof is constructive, so it is also the jurist's procedure. (Fn 23, p. 16.)
+| Claim | Theorem |
+|---|---|
+| The fallacious rule yields "bile is sweet" but the *Shabah* rule blocks it | `Bile.fallacy_bile_sweet`, `Bile.*.bile_not_sweet` |
+| Three independent mechanisms each block "bile is sweet": Relevance, *Naqḍ*, and Weighing | `Bile.Relevance`, `Bile.NaqdCase`, `Bile.Weighing` |
+| "bile is sweet" follows without comparison but with *Tarjīḥ*, it is blocked | `Bile.Weighing.comparison_blocks_sweet` |
+| No system that *ignores the Masʾala* can yield both slave verdicts | `Slave.carrier_context_necessary` |
+| Changing the *Naqḍ* or the weighing method changes the *Ẓannī* verdict | `Slave.naqd_changes_zann`, `Slave.weighing_changes_zann` |
+| In a tie, two distinct rulings can both be *Ẓannī* without contradiction (§3, contrast fn. 47) | `Witness.tie_both_zann` |
 
-- **T5. Order Invariance (list)**
-  The set of preferred roots does not change when the order of the candidate list changes. (p. 25.)
+---
 
-### Group B: Ẓann
+## Cases Formalised ([`Qiyas/Cases/`](Qiyas/Cases/))
 
-These theorems are about the epistemic status of the conclusion.
+For each context, the file proves the *Ẓannī* ruling, and also proves that the rival ruling is *NOT Ẓannī*. It also builds a type-checked `CaseDialogue` recording the Proponent's justification and the reason each rival root is blocked.
 
-- **T6. Ibn Taymiyya's Principle** [core]
-  The form of the inference is certain. The probability comes from the premises. (Fn 14, p. 9.)
-  - (a) Zann is closed under certain entailment: if `P → Q` and `Zann P`, then `Zann Q`.
-  - (b) Zann is **not** closed under conjunction: `Zann P` and `Zann ¬P` do not give `Zann (P ∧ ¬P)`.
+| Case | File | Type | Decisive factor |
+|---|---|---|---|
+| Slave, ownership | [`Slave.lean`](Qiyas/Cases/Slave.lean) | I.1 (*naqḍ*) | Free person has a *naqḍ* (inheritance) |
+| Slave, limb injury | [`Slave.lean`](Qiyas/Cases/Slave.lean) | I.2 (count) | 3 shared indicator rulings vs. 2 |
+| Scammony | [`Scammony.lean`](Qiyas/Cases/Scammony.lean) | I.3 (predominant attribute) | Attribute carrying more rulings (ingestion) |
+| Witness | [`Witness.lean`](Qiyas/Cases/Witness.lean) | II.1 (predominance) | Predominance of obedience vs. disobedience |
+| Rosewater | [`Rosewater.lean`](Qiyas/Cases/Rosewater.lean) | II.1 (predominance) | Predominance of water vs. rosewater |
+| Black & white mixture | [`Colour.lean`](Qiyas/Cases/Colour.lean) | II.1 (predominance) | Predominance of black vs. white |
+| Green | [`Colour.lean`](Qiyas/Cases/Colour.lean) | II.2 (proximity) | Closer to black on lightness scale |
+| Ostrich | [`Ostrich.lean`](Qiyas/Cases/Ostrich.lean) | II.2 (proximity) | Closer resemblance to camel than cow |
+| *Ṭahāra* | [`Tahara.lean`](Qiyas/Cases/Tahara.lean) | II.3 (genus) | Shared genus (*Mujānasa*) |
+| Honey & bile | [`Bile.lean`](Qiyas/Cases/Bile.lean) | Fallacy of the consequent | Blocked by relevance, *Naqḍ*, or weighing (adds Aloe & "not a food") |
 
-- **T7. Ikhtilāf (Non-Explosion)** [core]
-  Two tied preferred roots can give contrary ẓannī verdicts with no contradiction. This follows from T6(b).
+Some data is ours, not the paper's: the scammony weights (2 and 1), the example amounts (witness, rosewater, black & white), the lightness scale for green, the ostrich's shared properties, the *Ṭahāra* names, and in the bile case, aloe and "not a food".
 
-- **T8. No-Tie Uniqueness**
-  If the ranking is strict and total on the admissible set, the preferred root is unique.
-  T7 and T8 model the two positions in fn 47 (p. 34):
-  - with ties, suspend judgment (T7);
-  - a tie cannot occur (T8).
+---
 
-### Group C: The main thesis of the paper
+## Proof-Carrying Query Interface & AI Frontend
 
-These theorems test the claim that qiyās al-shabah is not the fallacy of the consequent.
+[`Qiyas/Dialogue.lean`](Qiyas/Dialogue.lean) packages each case into two proof-carrying structures:
 
-- **T9. One Direction Only**
-  No root case ever receives a ruling from a branch case. (p. 7.)
+- `Justification`: the Proponent's package which helps answer the three challenges of §3 (similarity witness, comparative ranking, and ruling transfer).
+- `Blocked`: the Respondent's refutation of a rival root, whose reason (`inadmissible`, `naqd`, or `rival`) is fixed by the Lean proof that constructs it.
 
-- **T10. Waṣfī vs Dhātī Transfer**
-  The ruling may go only to a branch case that comes with a witnessed resemblance. That is the Σ-type `{x : B | Sim(aṣl, x)}`, the *waṣfī* reading. The ruling may not go to every element of the bare type `B`, the *dhātī* reading. The theorem has two parts:
-  - (a) Transfer over the Σ-type is safe. Transfer over all of `B` is unsound in a model.
-  - (b) From an element of the Σ-type you always get an element of `B`. From an element of `B` you cannot in general get back to the Σ-type, because the witness is missing.
+A small compile-time macro (`citation%`) checks that every cited theorem exists and copies its exact type signature into the record.
+The dialogue layer therefore cannot state a verdict or cite a theorem that Lean has not verified (the question and fact texts are written by hand).
 
-  So an elimination step does not give a formation step. (Note 2, p. 2; p. 38.)
+The executable `qiyas` ([`Main.lean`](Main.lean), [`Qiyas/Interface.lean`](Qiyas/Interface.lean)) accepts JSON queries (`whichRoot`, `howSo`, `whyRuling`, `whyNot`, `claim`) and returns verified answers with their Lean citations.
 
-- **T11. Anti-Consequent Separation** [core]
-  Define two transfer rules in the same honey/bile model:
-  - the *fallacious rule*: a shared predicate (yellow) makes two subjects substitutable;
-  - the *shabah rule*: a witnessed, ranked, one-directional transfer.
+### The Neuro-Symbolic Split ([`frontend/ask.py`](frontend/ask.py))
 
-  The fallacious rule derives "bile is sweet" (the propagation on p. 4). The shabah rule does not.
+[`frontend/ask.py`](frontend/ask.py) puts a local language model (via Ollama) in front of `qiyas` so you can ask questions in plain English. The boundary is strict:
 
-- **T12. Carrier Context Necessity** [core]
-  With the slave data, no similarity relation or ranking that ignores the masʾala can give both slave verdicts. So the carrier context must have two layers. (p. 14.)
+1. **The LLM only translates** the English question into a structured JSON `Query` (validated against the known cases and roots). It never generates rulings, reasons, or citations.
+2. **Lean is the sole oracle**, answering from checked `CaseDialogue` records.
+3. **Fixed Python templates** render Lean's JSON response and its compile-time-verified theorem statements back into English.
 
-- **T13. Arbitrariness without Comparison**
-  Change the rule so that one resembling root is enough, with no ranking. Also assume that everything resembles everything ("there is no thing which does not resemble another thing", p. 26). Then every verdict becomes ẓannī, and the system is trivial. Comparison prevents this result.
+Example session (implicit arguments omitted from the statements):
 
-### Group D: The dialogical line
+```text
+> Why can't the slave follow the free person in ownership?
+  Parsed as: {"id": "slave.ownership", "challenge": "whyNot", "root": "free person"}
+The free person is not the root, because it has a naqḍ (a counter-example from the sources).
+  Proved in Lean:
+    Qiyas.Slave.freePerson_has_naqd_ownership
+      : s.Naqd { far := Branch.slave, mas := Mas.ownership } Root.freePerson
+    Qiyas.naqd_dominance
+      : S.Naqd c a → ¬PreferredRootFor S le c a
+```
 
-These theorems are about the RevLog–DIAQS dialogues as a game. The moves are:
-- claim,
-- "How so?",
-- supply witness,
-- naqḍ,
-- rival root,
-- concede.
+---
 
-Strategies are trees.
+## Current Limitations
 
-- **T14. Termination and Determinacy**
-  With finitely many candidates, every play is finite and one player has a winning strategy.
+- **No stateful game layer yet:** `ask.py` is currently a single-turn, stateless query interface over pre-proved dialogues. It serves as a precursor rather than a full dialogical logic implementation. Adding turn-taking, role-switching (eg, in the limb-injury dialogue), plays, and winning strategies is a natural next step.
+- **No *Dhātī* vs. *Waṣfī* distinction in the type layer:** Every transfer in this model is *Waṣfī* (anchored to a carrier context). The *Dhātī* bearer function $f_B^d$ is not modelled separately.
+- ***Naqḍ* is given as data:** Each case supplies `Naqd` directly rather than deriving it from a formalised corpus of Qurʾān/Sunna/fiqh rules.
+- **Direct case proofs:** The individual cases prove their preferred roots directly rather than invoking `exists_preferred` or `preferred_unique`.
 
-- **T15. Challenge Points**
-  Each type of challenge corresponds to exactly one component of the package (x, r, h). The three types of challenge are to the witness, to the ranking and to the transfer. (p. 40.)
+---
 
-- **T16. Strategy–Proof Correspondence** [stretch]
-  The Proponent has a winning strategy for `Zann (v x)` if and only if there is a term of the Σ-package (x, r, h). Prove this first for a small fragment: two candidates, and the I.1 and I.2 moves only.
+## Build and Run
 
-- **T17. Order Invariance (game)**
-  The winner does not change when the Enquirer presents the candidates in a different order. This is the dialogue version of T5.
+```bash
+lake build
+lake exe qiyas --cases            # print all verified dialogue records as JSON
 
-## Open design decisions
+# Optional: run the local-LLM English frontend
+ollama pull qwen2.5:7b-instruct
+python3 frontend/ask.py
+```
 
-Decide these before writing the skeleton:
+## Authorship
 
-1. Is naqḍ a **filter** (it removes a root), or the **first key** of a lexicographic order?
-2. Does the ranking compare **roots**, or **(root, witness) pairs**?
-3. Do the carrier types **depend on the masʾala**, or does an **empty `Sim`** mark an inadmissible pair?
-4. Is `Naqd` a `Prop`, or a `Type` that names the counter-ruling?
-5. For the game, do we use the **full immanent-reasoning apparatus** (play objects, the Socratic rule), or a **simple game** with only the DIAQS moves?
+I designed the model, definitions, and semantics. I also wrote some core proofs and reviewed every theorem statement. Claude and Gemini assisted with the instance proofs and the code for the dialogue layer. Every proof is checked by the Lean kernel.
+
+## Contact
+
+Irfan Ali | irfanali.org

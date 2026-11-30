@@ -1,5 +1,11 @@
 import Qiyas.Dialogue
 
+/-!
+Slave. Ownership is type I.1 (naqḍ). Limb injury is type I.2 (count).
+al-Zarkashī 7:56; Young §§17–20. Dialogues in §2.2.
+The counts 3 (free person) and 2 (beast) follow the limb-injury dialogue.
+-/
+
 namespace Qiyas.Slave
 
 inductive Mas where
@@ -19,6 +25,7 @@ inductive Ruling where
   | diya
   | propertyValue
 
+/-- The ruling of each root in each masʾala -/
 def ruling : Mas → Root → Ruling
   | .ownership,  .freePerson => .canOwn
   | .ownership,  .beast      => .cannotOwn
@@ -32,13 +39,16 @@ inductive Indicator where
   | owned
   | selfInherited
 
+/-- The indicators that the slave shares with each root -/
 def shared : Context Mas Branch → Root → List Indicator
   | ⟨.slave, _⟩, .freePerson => [.human, .addressed, .retaliationExpiation]
   | ⟨.slave, _⟩, .beast      => [.owned, .selfInherited]
 
+/-- Similar = at least one shared indicator -/
 def similar (c : Context Mas Branch) (a : Root) : Prop :=
   shared c a ≠ []
 
+/-- The free person has a naqḍ in ownership only: the slave does not inherit -/
 def naqd : Context Mas Branch → Root → Prop
   | ⟨.slave, .ownership⟩,  .freePerson => True
   | ⟨.slave, .ownership⟩,  .beast      => False
@@ -54,24 +64,29 @@ def s : Shabah Mas Root Branch Ruling where
 @[simp] theorem s_similar (c : Context Mas Branch) (a : Root) : s.Similar c a = similar c a := rfl
 @[simp] theorem s_naqd (c : Context Mas Branch) (a : Root) : s.Naqd c a = naqd c a := rfl
 
+/-- Weight = the number of shared indicators -/
 def score (c : Context Mas Branch) (a : Root) : Nat :=
   (shared c a).length
 
+/-- Weigh by the score -/
 def t : Tarjih Mas Root Branch :=
   fun c a b => score c a ≤ score c b
 
 /-! ## Ownership (type I.1): the naqḍ removes the free person -/
 
+/-- In ownership, the beast is admissible -/
 theorem beast_admissible_ownership :
     Admissible s ⟨.slave, .ownership⟩ .beast := by
   refine ⟨?_, ?_⟩
   · simp [similar, shared]
   · simp [naqd]
 
+/-- In ownership, the free person has a naqḍ -/
 theorem freePerson_has_naqd_ownership :
     s.Naqd ⟨.slave, .ownership⟩ .freePerson := by
   simp [naqd]
 
+/-- In ownership, the beast is preferred because it is the only admissible root -/
 theorem beast_preferred_ownership :
     PreferredRootFor s t ⟨.slave, .ownership⟩ .beast := by
   have hOnly : ∀ b, Admissible s ⟨.slave, .ownership⟩ b → b = .beast := by
@@ -81,10 +96,12 @@ theorem beast_preferred_ownership :
     | beast      => rfl
   exact preferred_of_only beast_admissible_ownership hOnly
 
+/-- "Cannot own" is ẓannī for the slave -/
 theorem slave_cannot_own :
     Zann s t ⟨.slave, .ownership⟩ .cannotOwn := by
   exact zann_of_preferred beast_preferred_ownership
 
+/-- "Can own" is not ẓannī for the slave -/
 theorem slave_not_can_own :
     ¬ Zann s t ⟨.slave, .ownership⟩ .canOwn := by
   apply not_zann_of
@@ -95,16 +112,19 @@ theorem slave_not_can_own :
 
 /-! ## Limb injury (type I.2): the count decides -/
 
+/-- In limb injury, the free person is admissible -/
 theorem freePerson_admissible_limbInjury :
     Admissible s ⟨.slave, .limbInjury⟩ .freePerson := by
   refine ⟨?_, ?_⟩
   · simp [similar, shared]
   · simp [naqd]
 
+/-- In limb injury, the free person outweighs the beast strictly (3 against 2) -/
 theorem beast_lt_freePerson_limbInjury :
     lt t ⟨.slave, .limbInjury⟩ .beast .freePerson := by
   simp [lt, t, score, shared]
 
+/-- In limb injury, the free person is preferred -/
 theorem freePerson_preferred_limbInjury :
     PreferredRootFor s t ⟨.slave, .limbInjury⟩ .freePerson := by
   have hTop : ∀ b, Admissible s ⟨.slave, .limbInjury⟩ b →
@@ -113,10 +133,12 @@ theorem freePerson_preferred_limbInjury :
     cases b <;> simp [t, score, shared]
   exact preferred_of_top freePerson_admissible_limbInjury hTop
 
+/-- "Diya" is ẓannī for the slave -/
 theorem slave_gets_diya :
     Zann s t ⟨.slave, .limbInjury⟩ .diya := by
   exact zann_of_preferred freePerson_preferred_limbInjury
 
+/-- "Property value" is not ẓannī for the slave -/
 theorem slave_not_propertyValue :
     ¬ Zann s t ⟨.slave, .limbInjury⟩ .propertyValue := by
   apply not_zann_of
@@ -128,11 +150,9 @@ theorem slave_not_propertyValue :
     exact absurd beast_lt_freePerson_limbInjury
       (hMax .freePerson freePerson_admissible_limbInjury)
 
-/-! ## Carrier context (T12) -/
+/-! ## Carrier context -/
 
-/-- T12. Carrier context, slave part. No system with the slave's rulings
-    that ignores the masʾala gives both exact verdicts of the paper:
-    "cannot own" in ownership, and not "property value" in limb injury. -/
+/-- No system that ignores the masʾala gives both slave verdicts: "cannot own" and not "property value" -/
 theorem carrier_context_necessary
     (S : Shabah Mas Root Branch Ruling) (le : Tarjih Mas Root Branch)
     (hRuling : S.ruling = ruling) (hI : IgnoresMas S le) :
@@ -148,7 +168,7 @@ theorem carrier_context_necessary
 theorem slave_needs_context : ¬ IgnoresMas s t := fun hI =>
   carrier_context_necessary s t rfl hI ⟨slave_cannot_own, slave_not_propertyValue⟩
 
-/-! ## Ibn Taymiyya (T6): the ẓann comes from the premises
+/-! ## Ibn Taymiyya: the ẓann comes from the premises (fn 14)
 
 The form of the transfer is always the same (`transfer_is_certain`).
 If one premise changes, the ẓannī result can change. -/
@@ -157,8 +177,7 @@ If one premise changes, the ẓannī result can change. -/
 def sNoNaqd : Shabah Mas Root Branch Ruling :=
   { s with Naqd := fun _ _ => False }
 
-/-- T6 and T3. A change in the naqḍ changes the result.
-    Without the naqḍ, "can own" is ẓannī. With the naqḍ, it is not. -/
+/-- Without the naqḍ, "can own" is ẓannī; with the naqḍ, it is not -/
 theorem naqd_changes_zann :
     Zann sNoNaqd t ⟨.slave, .ownership⟩ .canOwn ∧
     ¬ Zann s t ⟨.slave, .ownership⟩ .canOwn := by
@@ -174,6 +193,7 @@ theorem naqd_changes_zann :
     exact zann_of_preferred (preferred_of_top hAdm hTop)
   · exact slave_not_can_own
 
+/-- Is the indicator "owned"? -/
 def isOwned : Indicator → Bool
   | .owned => true
   | _      => false
@@ -182,11 +202,11 @@ def isOwned : Indicator → Bool
 def ownedCount (c : Context Mas Branch) (a : Root) : Nat :=
   ((shared c a).filter isOwned).length
 
+/-- Weigh by `ownedCount` -/
 def tOwned : Tarjih Mas Root Branch :=
   fun c a b => ownedCount c a ≤ ownedCount c b
 
-/-- T6. A change in the weighing method changes the result.
-    With the count, the slave gets diya. With `tOwned`, he gets property value. -/
+/-- With the count, the slave gets diya; with `tOwned`, he gets property value -/
 theorem weighing_changes_zann :
     Zann s t ⟨.slave, .limbInjury⟩ .diya ∧
     Zann s tOwned ⟨.slave, .limbInjury⟩ .propertyValue := by
@@ -202,7 +222,7 @@ theorem weighing_changes_zann :
       cases b <;> simp [tOwned, ownedCount, shared, isOwned]
     exact zann_of_preferred (preferred_of_top hAdm hTop)
 
-/-! ## Dialogue, pp. 28–31 -/
+/-! ## Dialogues (§2.2) -/
 
 def rootText : Root → String
   | .freePerson => "free person"

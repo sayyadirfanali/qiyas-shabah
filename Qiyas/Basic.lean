@@ -5,7 +5,7 @@ structure Context (Mas Far : Type) where
   far : Far
   mas : Mas
 
-/-- Data about ruling, similiarity, and counterexample from the sources -/
+/-- Data about ruling, similarity, and counterexample from the sources -/
 structure Shabah (Mas Asl Far Hukm : Type) where
   ruling  : Mas → Asl → Hukm             -- ruling of Root Case for that Mas'ala
   Similar : Context Mas Far → Asl → Prop -- similarity between Asl and Far given Mas'ala
@@ -27,7 +27,7 @@ def lt (le : Tarjih Mas Asl Far)
     (c : Context Mas Far) (a b : Asl) : Prop :=
   le c a b ∧ ¬ le c b a
 
-/-- A root preferred = it is admissible and no other admissible root is higher -/
+/-- A root preferred = it is admissible and no other admissible root is higher (§3) -/
 def PreferredRootFor (S : Shabah Mas Asl Far Hukm) (le : Tarjih Mas Asl Far)
     (c : Context Mas Far) (a : Asl) : Prop :=
   Admissible S c a ∧ ∀ b, Admissible S c b → ¬ lt le c a b
