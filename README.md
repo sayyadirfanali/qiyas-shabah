@@ -184,10 +184,10 @@ The free person is not the root, because it has a naqḍ (a counter-example from
 
 ## Current Limitations
 
-- **No stateful game layer yet:** `ask.py` is currently a single-turn, stateless query interface over pre-proved dialogues. It serves as a precursor rather than a full dialogical logic implementation. Adding turn-taking, role-switching (e.g., in the limb-injury dialogue), plays, and winning strategies is a natural next step.
-- **No *Dhātī* vs. *Waṣfī* distinction in the type layer:** Every transfer in this model is *Waṣfī* (anchored to a carrier context). The *Dhātī* bearer function $f_B^d$ is not modelled separately.
-- ***Naqḍ* is given as data:** Each case supplies `Naqd` directly rather than deriving it from a formalised corpus of Qurʾān/Sunna/fiqh rules.
-- **Direct case proofs:** The individual cases prove their preferred roots directly rather than invoking `exists_preferred` or `preferred_unique`.
+- **No stateful game:** `ask.py` is currently a single-turn, stateless query interface over pre-proved dialogues. Turn-taking, role-switching (eg, limb-injury dialogue), plays, and winning strategies can be explored.
+- **No *Dhātī* vs. *Waṣfī* distinction in the type layer:** Every transfer in this model is *Waṣfī* (anchored to a carrier context). The *Dhātī* bearer function is not modelled separately.
+- ***Naqḍ* as data:** Each case supplies `Naqd` directly rather than deriving it from a formalised corpus of Qurʾān/Sunna/fiqh rules.
+- **Direct proofs:** The individual cases prove their preferred roots directly rather than invoking `exists_preferred` or `preferred_unique`.
 
 ---
 
